@@ -1,13 +1,11 @@
-import itertools
 import time
-from typing import Annotated as A, Tuple
+from typing import Annotated as A
 
 import numpy as np
 from bluesky.protocols import Reading, Triggerable
 from event_model import DataKey
 from ophyd_async.core import (
     Array1D,
-    AsyncStageable,
     AsyncStatus,
     SignalR,
     SignalRW,
@@ -18,7 +16,7 @@ from ophyd_async.core import (
 )
 from ophyd_async.epics.core import EpicsDevice, PvSuffix
 
-from ...utils.utils import wait_for_new_value, aenumerate
+from ...utils.utils import aenumerate
 
 
 class EpicsScanMode(SubsetEnum):
@@ -70,7 +68,7 @@ class LocalClockLMTDifferenceCalculator:
         return dmt * self.lmt_to_seconds
 
 
-class BPMTurnByTurnData(StandardReadable, AsyncStageable, Triggerable, EpicsDevice):
+class BPMTurnByTurnData(StandardReadable, Triggerable, EpicsDevice):
     """Turn by turn data of libera sparks
 
     Warning:
@@ -81,15 +79,16 @@ class BPMTurnByTurnData(StandardReadable, AsyncStageable, Triggerable, EpicsDevi
     """
 
     # fmt:off
-    x: A[SignalR[Array1D[np.int32]], PvSuffix(":signals:tdp_synth.X[:4095]"), Format.UNCACHED_SIGNAL]
-    y: A[SignalR[Array1D[np.int32]], PvSuffix(":signals:tdp_synth.Y[:4095]"), Format.UNCACHED_SIGNAL]
-    mt: A[SignalR[str], PvSuffix(":signals:tdp_synth.MT"), Format.UNCACHED_SIGNAL]
-    acqm: A[SignalRW[AcquisitionMode], PvSuffix(":signals:tdp_synth.ACQM"), Format.CONFIG_SIGNAL]
+    x:    A[ SignalR [ Array1D[np.int32] ] , PvSuffix( ".X[:4095]" ), Format.UNCACHED_SIGNAL ]
+    y:    A[ SignalR [ Array1D[np.int32] ] , PvSuffix( ".Y[:4095]" ), Format.UNCACHED_SIGNAL ]
+    mt:   A[ SignalR [ str               ] , PvSuffix( ".MT"       ), Format.UNCACHED_SIGNAL ]
+    acqm: A[ SignalRW[ AcquisitionMode   ] , PvSuffix( ".ACQM"     ), Format.CONFIG_SIGNAL   ]
     """Acquisition mode
 
     should be of type event
     """
-    scan: A[SignalRW[EpicsScanMode], PvSuffix(":signals:tdp_synth.SCAN"), Format.CONFIG_SIGNAL]
+    x:    A[ SignalR[  Array1D[np.int32] ] , PvSuffix( ".X[:4095]" ), Format.UNCACHED_SIGNAL ]
+    scan: A[ SignalRW[ EpicsScanMode     ] , PvSuffix( ".SCAN"     ), Format.CONFIG_SIGNAL   ]
     """scan mode to use
 
     Should be I/O Intr when measuring, passive when not
@@ -160,18 +159,22 @@ class BPMTurnByTurnData(StandardReadable, AsyncStageable, Triggerable, EpicsDevi
                 mt = int(value)
                 if not self._dt_diff.is_set() and not first:
                     # good chances that lmt and timestamp correspond
+                    # as this is new data
                     self._dt_diff.set_ref(mt)
 
                 show_progress(mt, cnt)
                 if not first:
                     return mt
                 else:
-                    first = False  # observe_value yields the CURRENT value first
-                    if self.last_mt and mt > self.last_mt:
-                        self.log.warning(
-                            f"{self.name}.trigger round seems I got new data in first round, breaking out"
-                        )
-                        return mt
+                    # observe_value yields the CURRENT value first
+                    first = False
+                    # need to remove it! mt can overflow:
+                    # then this check will not work!
+                    # if self.last_mt and mt > self.last_mt:
+                    #    self.log.warning(
+                    #        f"{self.name}.trigger round seems I got new data in first round, breaking out"
+                    #    )
+                    #    return mt
             else:
                 raise ValueError("should not end up here")
 
