@@ -37,6 +37,7 @@ async def run_bpm_inner(t_bpm, pulse):
         print(f"Round {cnt}")
         await asyncio.sleep(1)
         data_ready = t_bpm.trigger()
+        await asyncio.sleep(1)
         st = await pulse.trg.set(PulseType.PULSE)
         await data_ready
         r = await t_bpm.read()
@@ -45,7 +46,7 @@ async def run_bpm_inner(t_bpm, pulse):
 
 
 async def run_bpm():
-    t_bpm = BPMTurnByTurnData("libera", name="libera")
+    t_bpm = BPMTurnByTurnData("libera:signals:tdp_synth", name="libera")
     pulse = BPMTurnByTurnDataTrigger(prefix="libera", name="pulse")
     await asyncio.wait_for(
         asyncio.gather(t_bpm.connect(), pulse.connect()), timeout=5.0
