@@ -99,9 +99,11 @@ class BPMTurnByTurnData(StandardReadable, Triggerable, EpicsDevice):
     # saturation: A[SignalR[float], PvSuffix(":max_adc"),  Format.HINTED_UNCACHED_SIGNAL]
     # fmt:on
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args, trigger_timeout: float, **kwargs) -> None:
+        assert trigger_timeout > 0, "{trigger_timout} must be >0"
         EpicsDevice.__init__(self, *args, **kwargs)
         self._dt_diff = LocalClockLMTDifferenceCalculator(1 / (123 * 10000))
+        self.trigger_timeout = trigger_timeout
         self.last_mt = None
 
     @AsyncStatus.wrap
@@ -155,7 +157,7 @@ class BPMTurnByTurnData(StandardReadable, Triggerable, EpicsDevice):
 
         async def wait_for_new_data() -> int:
             first = True
-            async for cnt, value in aenumerate(observe_value(self.mt, done_timeout=8)):
+            async for cnt, value in aenumerate(observe_value(self.mt, done_timeout=self.trigger_timeout)):
                 mt = int(value)
                 if not self._dt_diff.is_set() and not first:
                     # good chances that lmt and timestamp correspond
