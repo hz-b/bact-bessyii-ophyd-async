@@ -22,9 +22,6 @@ def show_time_diff(r: Dict[str, Reading], t_ref: float, info: str):
 
 async def run_bpm_inner(t_bpm, pulse):
     print("Starting evaluation... sending pulse in 2 seconds")
-    # A sleep at startup ? Why is it needed
-    # from setting the SCAN / ACQ mode ?
-    await asyncio.sleep(2)
     data_st = t_bpm.trigger()
     pulse_st = pulse.trg.set(PulseType.PULSE)
     await pulse_st
@@ -35,10 +32,10 @@ async def run_bpm_inner(t_bpm, pulse):
 
     for cnt in range(100 * 100):
         print(f"Round {cnt}")
-        await asyncio.sleep(1)
+        await asyncio.sleep(.1)
         data_ready = t_bpm.trigger()
-        await asyncio.sleep(1)
-        st = await pulse.trg.set(PulseType.PULSE)
+        await asyncio.sleep(.1)
+        await pulse.trg.set(PulseType.PULSE)
         await data_ready
         r = await t_bpm.read()
         show_time_diff(r, tref, f"{cnt}")
@@ -46,13 +43,16 @@ async def run_bpm_inner(t_bpm, pulse):
 
 
 async def run_bpm():
-    t_bpm = BPMTurnByTurnData("libera:signals:tdp_synth", name="libera")
+    t_bpm = BPMTurnByTurnData("libera:signals:tdp_synth", name="libera", trigger_timeout=6)
+    # t_bpm = BPMTurnByTurnData("libera:signals:tdp_synth_long", name="libera", trigger_timeout=10)
     pulse = BPMTurnByTurnDataTrigger(prefix="libera", name="pulse")
     await asyncio.wait_for(
         asyncio.gather(t_bpm.connect(), pulse.connect()), timeout=5.0
     )
     await t_bpm.acqm.set(AcquisitionMode.EVENT)
     await t_bpm.scan.set(EpicsScanMode.IO_INTR)
+    # Some delay so that the box can setup itself
+    await asyncio.sleep(2)
     c = await t_bpm.read_configuration()
     print(f"{c=}")
     # await asyncio.sleep(3.0)
