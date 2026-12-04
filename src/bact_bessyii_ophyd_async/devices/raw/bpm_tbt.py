@@ -123,8 +123,10 @@ class BPMTurnByTurnData(StandardReadable, Triggerable, EpicsDevice):
 
     async def describe(self) -> dict[str, DataKey]:
         r = await super().describe()
-        mt = r.pop(f"{self.name}-mt")
-        r.update({f"{self.name}-mt": dict(source=mt["source"], dtype="integer")})
+        # Keep the full DataKey (source, shape, units, ...) and only
+        # override the dtype: rebuilding it as dict(source=..., dtype=...)
+        # drops 'shape' and fails event-model descriptor validation.
+        r[f"{self.name}-mt"] = dict(r[f"{self.name}-mt"], dtype="integer")
         return r
 
     async def read(self) -> dict[str, Reading]:
