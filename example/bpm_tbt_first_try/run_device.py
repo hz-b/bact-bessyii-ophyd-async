@@ -44,13 +44,16 @@ async def run_bpm_inner(t_bpm, pulse):
         # await asyncio.sleep(3.0)
 
 
-async def run_bpm():
-    t_bpm = BPMTurnByTurnData("libera:signals:tdp_synth", name="libera", trigger_timeout=6)
+async def run_bpm(prefix="libera"):
+
+    t_bpm = BPMTurnByTurnData(f"{prefix}:signals:tdp_synth", name="libera", trigger_timeout=6)
     # t_bpm = BPMTurnByTurnData("libera:signals:tdp_synth_long", name="libera", trigger_timeout=10)
-    pulse = BPMTurnByTurnDataTrigger(prefix="libera", name="pulse")
-    await asyncio.wait_for(
-        asyncio.gather(t_bpm.connect(), pulse.connect()), timeout=5.0
-    )
+    pulse = BPMTurnByTurnDataTrigger(prefix=prefix, name="pulse")
+    await t_bpm.connect()
+    await pulse.connect()
+    # await asyncio.wait_for(
+    #    asyncio.gather(t_bpm.connect(), pulse.connect()), timeout=5.0
+    # )
     await t_bpm.acqm.set(AcquisitionMode.EVENT)
     await t_bpm.scan.set(EpicsScanMode.IO_INTR)
     # Some delay so that the box can setup itself
@@ -66,4 +69,5 @@ async def run_bpm():
         await t_bpm.unstage()
 
 if __name__ == "__main__":
-    asyncio.run(run_bpm())
+    prefix="BPMZ4T2R"
+    asyncio.run(run_bpm(prefix))
