@@ -87,7 +87,6 @@ class BPMTurnByTurnData(StandardReadable, Triggerable, EpicsDevice):
 
     should be of type event
     """
-    x:    A[ SignalR[  Array1D[np.int32] ] , PvSuffix( ".X[:4095]" ), Format.UNCACHED_SIGNAL ]
     scan: A[ SignalRW[ EpicsScanMode     ] , PvSuffix( ".SCAN"     ), Format.CONFIG_SIGNAL   ]
     """scan mode to use
 
@@ -133,9 +132,10 @@ class BPMTurnByTurnData(StandardReadable, Triggerable, EpicsDevice):
         mt = r.pop(f"{self.name}-mt").copy()
         v = int(mt["value"])
         if self.last_mt is not None:
-            assert (
-                v == self.last_mt
-            ), f"expected machine time f{self.last_mt}, got machine time {v}"
+            if not  v == self.last_mt:
+                self.log.error(
+                    f"{self.name}: expected machine time {self.last_mt}, got machine time {v}"
+                )
         mt["value"] = v
         r.update({f"{self.name}-mt": mt})
         return r
@@ -151,7 +151,7 @@ class BPMTurnByTurnData(StandardReadable, Triggerable, EpicsDevice):
                     last_mt = self._dt_diff.mt_to_dt(self.last_mt)
                 else:
                     last_mt = -1e-6
-                self.log.warning(
+                self.log.debug(
                     f"{self.name}.trigger round {cnt} waiting for new data: {last_mt=:.3f} {dmt=:.3f} {dt=:.3f} {mt=}"
                 )
 
