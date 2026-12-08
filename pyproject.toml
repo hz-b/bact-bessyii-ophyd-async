@@ -15,15 +15,7 @@ keywords = []
 
 [tool.poetry.dependencies]
 python = ">=3.7"
-# Flyer API generations (verified against the tags):
-#   0.15-0.19: FlyerController/StandardFlyer (prepare/kickoff/complete/stop)
-#   0.20-0.21: FlyableLogic with on_prepare/on_kickoff/on_complete hooks
-#   0.22.0+  : FlyableLogic with the generator API used by the BPM TBT
-#              flyable (prepare_to_fly/fly/KICKED_OFF, `logic` property).
-#              0.22's FlyableLogic.__init_subclass__ REJECTS the old
-#              on_*/stop names, so the flyable cannot span generations.
-# Floor verified: 0.22.0 (tests/test_bpm_tbt_flyable.py, mock mode,
-# full RunEngine fly — 13 tests, pytest + pytest-asyncio).
+# required for modern flyable
 ophyd-async  = ">=0.22.0"
 aioca = "*"
 numpy = "*"
