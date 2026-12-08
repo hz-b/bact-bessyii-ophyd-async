@@ -1,4 +1,5 @@
-"""Tests for the BPM turn-by-turn flyable device (ophyd-async 0.22).
+"""Tests for the BPM turn-by-turn device (single implementation in bpm_tbt,
+ophyd-async 0.22).
 
 Mock-based (``connect(mock=True)`` + ``set_mock_value``): no IOC needed,
 unlike the live-IOC tests in this folder. Covers the fly contract from the
@@ -10,7 +11,7 @@ design spec:
 * every new MT during flying is cached as one data point (x, y, mt)
 * complete when N points written; per-sample timeout ceil(sample_time) s
 * collect drains the cache (bluesky's "written so far" fly idiom)
-* stage/prepare only CHECK the operator-owned scan/acqm modes
+* stage checks the operator-owned scan/acqm modes (never writes them)
 
 Run:  cd repo && PYTHONPATH=src python -m pytest tests/test_bpm_tbt_flyable.py -v
 """
@@ -36,7 +37,7 @@ from bluesky.protocols import (
 from bluesky.utils import plan
 from ophyd_async.core import set_mock_value
 
-from bact_bessyii_ophyd_async.devices.raw.bpm_tbt_flyable_022 import (
+from bact_bessyii_ophyd_async.devices.raw.bpm_tbt import (
     AcquisitionMode,
     BPMTbtFlyCtx,
     BpmTbtFlyInfo,
@@ -215,18 +216,19 @@ async def test_collect_outside_fly_yields_nothing(bpm):
 
 
 @pytest.mark.asyncio
-async def test_prepare_checks_modes(bpm):
-    """prepare only CHECKS the operator-owned modes (never writes them)."""
-    await bpm.stage().task  # valid modes: staging passes
-    set_mock_value(bpm.scan, EpicsScanMode.PASSIVE)  # operator changes it
-    with pytest.raises(RuntimeError, match="I/O Intr"):
-        await bpm.prepare(BpmTbtFlyInfo(num_turns=1, sample_time=1.0)).task
-    await bpm.unstage().task  # a failed prepare leaves the state machine in ERROR
-
-    with pytest.raises(AssertionError):  # stage checks the same modes
+async def test_stage_checks_modes(bpm):
+    """Mode checks live in stage() (snapshot todo #5), not prepare — and the
+    device never WRITES the modes (operator-owned)."""
+    set_mock_value(bpm.scan, EpicsScanMode.PASSIVE)  # operator has it wrong
+    with pytest.raises(AssertionError):
         await bpm.stage().task
-    # and the device never wrote the mode back: still what the operator set
+    # the device never wrote the mode back: still what the operator set
     assert await bpm.scan.get_value() == EpicsScanMode.PASSIVE
+    # restore: staging with valid modes works, and prepare no longer checks
+    set_mock_value(bpm.scan, EpicsScanMode.IO_INTR)
+    await bpm.stage().task
+    await bpm.prepare(BpmTbtFlyInfo(num_turns=1, sample_time=1.0)).task
+    await bpm.unstage().task
 
 
 @pytest.mark.asyncio
